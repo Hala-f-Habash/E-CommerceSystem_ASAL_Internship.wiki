@@ -1,380 +1,384 @@
-<html>
-<body>
-<!--StartFragment--><html><head></head><body><h1>Microservices Architecture — .NET C# File Structure</h1>
-<p>Each service is an <strong>independent .NET project</strong> with its own layered architecture (API → Service → Repository → Database). Shared concerns live in a common <code>SharedKernel</code> library. Multi-service workflows are coordinated by the <code>OrchestratorService</code>.</p>
-<hr>
-<h2>Solution Structure Overview</h2>
-<pre><code>/ECommerce.sln
+# Microservices — Layered Architecture
+> Each service is an **independent solution** (`.sln`) with **one project** split into **4 layers by folders**.
+
+---
+
+## Solution Structure Overview
+
+```
+/ECommerce
 │
-├── /src
-│   ├── /SharedKernel                        # Shared contracts, base types, cross-cutting concerns
-│   │
-│   ├── /Services
-│   │   ├── /CustomerService
-│   │   ├── /ProductCatalogService           # Merged: Product + Inventory
-│   │   ├── /CartService
-│   │   ├── /OrderService
-│   │   ├── /PaymentService
-│   │   ├── /ShippingService
-│   │   └── /OrchestratorService            # Coordinates multi-service workflows
-│   │
-│   └── /ApiGateway                          # Optional: single entry point / reverse proxy
+├── /CustomerService
+│   └── CustomerService.sln
 │
-└── /tests
-    ├── /CustomerService.Tests
-    ├── /ProductCatalogService.Tests
-    ├── /OrchestratorService.Tests
-    └── ...
-</code></pre>
-<hr>
-<h2>Shared Kernel</h2>
-<p>Shared types used across services (no business logic, no inter-service dependencies).</p>
-<pre><code>/SharedKernel
-    SharedKernel.csproj
-    /Logging
-        ILoggerService.cs
-        LoggerService.cs
-    /Middleware
-        ExceptionHandlingMiddleware.cs
-        RequestLoggingMiddleware.cs
-    /Common
-        BaseEntity.cs
-        Result.cs                            # Result&lt;T&gt; pattern for error handling
-        PagedResult.cs
-</code></pre>
-<hr>
-<h2>Layered Architecture Per Service</h2>
-<p>Every service follows the same four-layer structure:</p>
-<pre><code>Layer               Project / Folder                Responsibility
-─────────────────────────────────────────────────────────────────────
-API Layer           {Service}.API                   REST controllers, routing, middleware
-Service Layer       {Service}.Application           Business logic, orchestration, DTOs
-Repository Layer    {Service}.Domain +              Interfaces (Domain), implementations (Infrastructure)
-                    {Service}.Infrastructure
-Database Layer      {Service}.Infrastructure        DbContext, migrations, EF Core config
-</code></pre>
-<hr>
-<h2>Customer Service</h2>
-<pre><code>/CustomerService
+├── /ProductCatalogService
+│   └── ProductCatalogService.sln
 │
-├── CustomerService.API/
-│   ├── CustomerService.API.csproj
-│   ├── Program.cs
-│   ├── appsettings.json
-│   └── /Controllers                         # API Layer — REST Controllers
-│       └── CustomersController.cs
+├── /InventoryService
+│   └── InventoryService.sln
 │
-├── CustomerService.Application/
-│   ├── CustomerService.Application.csproj
-│   ├── /Services                            # Service Layer — Business Logic
-│   │   └── CustomerService.cs
-│   ├── /DTOs
-│   │   └── CustomerDto.cs
+├── /CartService
+│   └── CartService.sln
+│
+├── /OrderService
+│   └── OrderService.sln
+│
+├── /PaymentService
+│   └── PaymentService.sln
+│
+├── /ShippingService
+│   └── ShippingService.sln
+│
+├── /OrchestratorService
+│   └── OrchestratorService.sln
+│
+└── docker-compose.yml
+```
+
+---
+
+## Customer Service
+
+```
+/CustomerService
+│
+├── CustomerService.sln
+├── CustomerService.csproj
+├── Program.cs
+├── appsettings.json
+├── Dockerfile
+│
+├── /API                                     # Layer 1 — Presentation
+│   └── /Controllers
+│       ├── CustomersController.cs
+│       └── AddressesController.cs
+│
+├── /Services                                # Layer 2 — Business Logic
+│   ├── CustomerService.cs
+│   ├── AddressService.cs
 │   └── /Interfaces
-│       └── ICustomerService.cs
+│       ├── ICustomerService.cs
+│       └── IAddressService.cs
 │
-├── CustomerService.Domain/
-│   ├── CustomerService.Domain.csproj
-│   ├── /Entities                            # Core domain models
-│   │   ├── Customer.cs
-│   │   └── Address.cs
+├── /Repository                              # Layer 3 — Data Access
+│   ├── CustomerRepository.cs
+│   ├── AddressRepository.cs
 │   └── /Interfaces
-│       └── ICustomerRepository.cs           # Repository Layer — Interface
+│       ├── ICustomerRepository.cs
+│       └── IAddressRepository.cs
 │
-└── CustomerService.Infrastructure/
-    ├── CustomerService.Infrastructure.csproj
-    ├── /Persistence                         # Database Layer
-    │   ├── CustomerDbContext.cs
-    │   └── /Migrations
-    ├── /Repositories                        # Repository Layer — Implementation
-    │   └── CustomerRepository.cs
-    └── /Configuration
-        └── CustomerEntityConfiguration.cs
-</code></pre>
-<hr>
-<h2>Product Catalog Service</h2>
-<blockquote>
-<p>Merged from <strong>ProductService</strong> + <strong>InventoryService</strong> — product data and stock levels are tightly coupled reads, so they live in one bounded context.</p>
-</blockquote>
-<pre><code>/ProductCatalogService
+├── /Database                                # Layer 4 — Database
+│   ├── CustomerDbContext.cs
+│   └── /Migrations
 │
-├── ProductCatalogService.API/
-│   ├── ProductCatalogService.API.csproj
-│   ├── Program.cs
-│   ├── appsettings.json
-│   └── /Controllers                         # API Layer — REST Controllers
+├── /Models
+│   ├── Customer.cs
+│   └── Address.cs
+│
+└── /DTOs
+    ├── CustomerDto.cs
+    └── AddressDto.cs
+```
+
+---
+
+## Product Catalog Service
+
+```
+/ProductCatalogService
+│
+├── ProductCatalogService.sln
+├── ProductCatalogService.csproj
+├── Program.cs
+├── appsettings.json
+├── Dockerfile
+│
+├── /API                                     # Layer 1 — Presentation
+│   └── /Controllers
 │       ├── ProductsController.cs
-│       ├── CategoriesController.cs
+│       └── CategoriesController.cs
+│
+├── /Services                                # Layer 2 — Business Logic
+│   ├── ProductService.cs
+│   ├── CategoryService.cs
+│   └── /Interfaces
+│       ├── IProductService.cs
+│       └── ICategoryService.cs
+│
+├── /Repository                              # Layer 3 — Data Access
+│   ├── ProductRepository.cs
+│   ├── CategoryRepository.cs
+│   └── /Interfaces
+│       ├── IProductRepository.cs
+│       └── ICategoryRepository.cs
+│
+├── /Database                                # Layer 4 — Database
+│   ├── ProductCatalogDbContext.cs
+│   └── /Migrations
+│
+├── /Models
+│   ├── Product.cs
+│   └── Category.cs
+│
+└── /DTOs
+    ├── ProductDto.cs
+    └── CategoryDto.cs
+```
+
+---
+
+## Inventory Service
+
+```
+/InventoryService
+│
+├── InventoryService.sln
+├── InventoryService.csproj
+├── Program.cs
+├── appsettings.json
+├── Dockerfile
+│
+├── /API                                     # Layer 1 — Presentation
+│   └── /Controllers
 │       └── InventoryController.cs
 │
-├── ProductCatalogService.Application/
-│   ├── ProductCatalogService.Application.csproj
-│   ├── /Services                            # Service Layer — Business Logic
-│   │   ├── ProductService.cs
-│   │   ├── CategoryService.cs
-│   │   └── InventoryService.cs
-│   ├── /DTOs
-│   │   ├── ProductDto.cs
-│   │   ├── CategoryDto.cs
-│   │   └── InventoryDto.cs
-│   ├── /Interfaces
-│   │   ├── IProductService.cs
-│   │   ├── ICategoryService.cs
-│   │   └── IInventoryService.cs
-│   └── /Validators                          # Input validation (FluentValidation)
-│       ├── CreateProductValidator.cs
-│       └── UpdateProductValidator.cs
-│
-├── ProductCatalogService.Domain/
-│   ├── ProductCatalogService.Domain.csproj
-│   ├── /Entities
-│   │   ├── Product.cs
-│   │   ├── Category.cs
-│   │   └── InventoryTransaction.cs
+├── /Services                                # Layer 2 — Business Logic
+│   ├── InventoryService.cs
 │   └── /Interfaces
-│       ├── IProductRepository.cs            # Repository Layer — Interface
-│       └── IInventoryRepository.cs          # Repository Layer — Interface
+│       └── IInventoryService.cs
 │
-└── ProductCatalogService.Infrastructure/
-    ├── ProductCatalogService.Infrastructure.csproj
-    ├── /Persistence                         # Database Layer
-    │   ├── ProductCatalogDbContext.cs
-    │   └── /Migrations
-    ├── /Repositories                        # Repository Layer — Implementation
-    │   ├── ProductRepository.cs
-    │   └── InventoryRepository.cs
-    └── /Configuration
-        ├── ProductEntityConfiguration.cs
-        ├── CategoryEntityConfiguration.cs
-        └── InventoryEntityConfiguration.cs
-</code></pre>
-<hr>
-<h2>Orchestrator Service</h2>
-<blockquote>
-<p>Active microservice that coordinates multi-step workflows across services (e.g., Place Order saga: reserve inventory → charge payment → create shipment). Implements the <strong>Saga / Process Manager</strong> pattern. Does <strong>not</strong> own any domain data.</p>
-</blockquote>
-<pre><code>/OrchestratorService
-│
-├── OrchestratorService.API/
-│   ├── OrchestratorService.API.csproj
-│   ├── Program.cs
-│   ├── appsettings.json
-│   └── /Controllers                         # API Layer — REST Controllers
-│       └── WorkflowController.cs            # Triggers orchestrated flows (e.g. POST /checkout)
-│
-├── OrchestratorService.Application/
-│   ├── OrchestratorService.Application.csproj
-│   ├── /Workflows                           # Service Layer — Saga / workflow definitions
-│   │   ├── CheckoutWorkflow.cs              # Cart → Order → Inventory → Payment → Shipping
-│   │   └── CancelOrderWorkflow.cs
-│   ├── /DTOs
-│   │   ├── CheckoutRequestDto.cs
-│   │   └── WorkflowStatusDto.cs
+├── /Repository                              # Layer 3 — Data Access
+│   ├── InventoryRepository.cs
 │   └── /Interfaces
-│       └── IWorkflowService.cs
+│       └── IInventoryRepository.cs
 │
-├── OrchestratorService.Domain/
-│   ├── OrchestratorService.Domain.csproj
-│   ├── /Entities
-│   │   └── WorkflowState.cs                 # Tracks saga progress and compensation steps
-│   └── /Interfaces
-│       └── IWorkflowRepository.cs           # Repository Layer — Interface
+├── /Database                                # Layer 4 — Database
+│   ├── InventoryDbContext.cs
+│   └── /Migrations
 │
-└── OrchestratorService.Infrastructure/
-    ├── OrchestratorService.Infrastructure.csproj
-    ├── /Persistence                         # Database Layer — saga state store
-    │   ├── OrchestratorDbContext.cs
-    │   └── /Migrations
-    ├── /Repositories                        # Repository Layer — Implementation
-    │   └── WorkflowRepository.cs
-    ├── /HttpClients                         # Typed HTTP clients to downstream services
-    │   ├── ProductCatalogClient.cs
-    │   ├── OrderClient.cs
-    │   ├── PaymentClient.cs
-    │   └── ShippingClient.cs
-    └── /Configuration
-        └── WorkflowStateConfiguration.cs
-</code></pre>
-<hr>
-<pre><code>/CartService
+├── /Models
+│   └── InventoryTransaction.cs
 │
-├── CartService.API/
-│   ├── CartService.API.csproj
-│   ├── Program.cs
-│   ├── appsettings.json
-│   └── /Controllers                         # API Layer — REST Controllers
+└── /DTOs
+    └── InventoryDto.cs
+```
+
+---
+
+## Cart Service
+
+```
+/CartService
+│
+├── CartService.sln
+├── CartService.csproj
+├── Program.cs
+├── appsettings.json
+├── Dockerfile
+│
+├── /API                                     # Layer 1 — Presentation
+│   └── /Controllers
 │       └── CartController.cs
 │
-├── CartService.Application/
-│   ├── CartService.Application.csproj
-│   ├── /Services                            # Service Layer — Business Logic
-│   │   └── CartService.cs
-│   ├── /DTOs
-│   │   ├── CartDto.cs
-│   │   └── CartItemDto.cs
+├── /Services                                # Layer 2 — Business Logic
+│   ├── CartService.cs
 │   └── /Interfaces
 │       └── ICartService.cs
 │
-├── CartService.Domain/
-│   ├── CartService.Domain.csproj
-│   ├── /Entities
-│   │   ├── Cart.cs
-│   │   └── CartItem.cs
+├── /Repository                              # Layer 3 — Data Access
+│   ├── CartRepository.cs
 │   └── /Interfaces
-│       └── ICartRepository.cs               # Repository Layer — Interface
+│       └── ICartRepository.cs
 │
-└── CartService.Infrastructure/
-    ├── CartService.Infrastructure.csproj
-    ├── /Persistence                         # Database Layer
-    │   ├── CartDbContext.cs
-    │   └── /Migrations
-    ├── /Repositories                        # Repository Layer — Implementation
-    │   └── CartRepository.cs
-    └── /Configuration
-        └── CartEntityConfiguration.cs
-</code></pre>
-<hr>
-<h2>Order Service</h2>
-<pre><code>/OrderService
+├── /Database                                # Layer 4 — Database
+│   ├── CartDbContext.cs
+│   └── /Migrations
 │
-├── OrderService.API/
-│   ├── OrderService.API.csproj
-│   ├── Program.cs
-│   ├── appsettings.json
-│   └── /Controllers                         # API Layer — REST Controllers
+├── /Models
+│   ├── Cart.cs
+│   └── CartItem.cs
+│
+└── /DTOs
+    ├── CartDto.cs
+    └── CartItemDto.cs
+```
+
+---
+
+## Order Service
+
+```
+/OrderService
+│
+├── OrderService.sln
+├── OrderService.csproj
+├── Program.cs
+├── appsettings.json
+├── Dockerfile
+│
+├── /API                                     # Layer 1 — Presentation
+│   └── /Controllers
 │       └── OrdersController.cs
 │
-├── OrderService.Application/
-│   ├── OrderService.Application.csproj
-│   ├── /Services                            # Service Layer — Business Logic
-│   │   └── OrderService.cs
-│   ├── /DTOs
-│   │   ├── OrderDto.cs
-│   │   └── OrderItemDto.cs
+├── /Services                                # Layer 2 — Business Logic
+│   ├── OrderService.cs
 │   └── /Interfaces
 │       └── IOrderService.cs
 │
-├── OrderService.Domain/
-│   ├── OrderService.Domain.csproj
-│   ├── /Entities
-│   │   ├── Order.cs
-│   │   └── OrderItem.cs
+├── /Repository                              # Layer 3 — Data Access
+│   ├── OrderRepository.cs
 │   └── /Interfaces
-│       └── IOrderRepository.cs              # Repository Layer — Interface
+│       └── IOrderRepository.cs
 │
-└── OrderService.Infrastructure/
-    ├── OrderService.Infrastructure.csproj
-    ├── /Persistence                         # Database Layer
-    │   ├── OrderDbContext.cs
-    │   └── /Migrations
-    ├── /Repositories                        # Repository Layer — Implementation
-    │   └── OrderRepository.cs
-    └── /Configuration
-        └── OrderEntityConfiguration.cs
-</code></pre>
-<hr>
-<h2>Payment Service</h2>
-<pre><code>/PaymentService
+├── /Database                                # Layer 4 — Database
+│   ├── OrderDbContext.cs
+│   └── /Migrations
 │
-├── PaymentService.API/
-│   ├── PaymentService.API.csproj
-│   ├── Program.cs
-│   ├── appsettings.json
-│   └── /Controllers                         # API Layer — REST Controllers
+├── /Models
+│   ├── Order.cs
+│   └── OrderItem.cs
+│
+└── /DTOs
+    ├── OrderDto.cs
+    └── OrderItemDto.cs
+```
+
+---
+
+## Payment Service
+
+```
+/PaymentService
+│
+├── PaymentService.sln
+├── PaymentService.csproj
+├── Program.cs
+├── appsettings.json
+├── Dockerfile
+│
+├── /API                                     # Layer 1 — Presentation
+│   └── /Controllers
 │       └── PaymentsController.cs
 │
-├── PaymentService.Application/
-│   ├── PaymentService.Application.csproj
-│   ├── /Services                            # Service Layer — Business Logic
-│   │   └── PaymentService.cs
-│   ├── /DTOs
-│   │   └── PaymentDto.cs
+├── /Services                                # Layer 2 — Business Logic
+│   ├── PaymentService.cs
 │   └── /Interfaces
 │       └── IPaymentService.cs
 │
-├── PaymentService.Domain/
-│   ├── PaymentService.Domain.csproj
-│   ├── /Entities
-│   │   └── Payment.cs
+├── /Repository                              # Layer 3 — Data Access
+│   ├── PaymentRepository.cs
 │   └── /Interfaces
-│       └── IPaymentRepository.cs            # Repository Layer — Interface
+│       └── IPaymentRepository.cs
 │
-└── PaymentService.Infrastructure/
-    ├── PaymentService.Infrastructure.csproj
-    ├── /Persistence                         # Database Layer
-    │   ├── PaymentDbContext.cs
-    │   └── /Migrations
-    ├── /Repositories                        # Repository Layer — Implementation
-    │   └── PaymentRepository.cs
-    └── /Configuration
-        └── PaymentEntityConfiguration.cs
-</code></pre>
-<hr>
-<h2>Shipping Service</h2>
-<pre><code>/ShippingService
+├── /Database                                # Layer 4 — Database
+│   ├── PaymentDbContext.cs
+│   └── /Migrations
 │
-├── ShippingService.API/
-│   ├── ShippingService.API.csproj
-│   ├── Program.cs
-│   ├── appsettings.json
-│   └── /Controllers                         # API Layer — REST Controllers
+├── /Models
+│   └── Payment.cs
+│
+└── /DTOs
+    └── PaymentDto.cs
+```
+
+---
+
+## Shipping Service
+
+```
+/ShippingService
+│
+├── ShippingService.sln
+├── ShippingService.csproj
+├── Program.cs
+├── appsettings.json
+├── Dockerfile
+│
+├── /API                                     # Layer 1 — Presentation
+│   └── /Controllers
 │       └── ShippingController.cs
 │
-├── ShippingService.Application/
-│   ├── ShippingService.Application.csproj
-│   ├── /Services                            # Service Layer — Business Logic
-│   │   └── ShippingService.cs
-│   ├── /DTOs
-│   │   ├── ShippingDto.cs
-│   │   └── ShippingHistoryDto.cs
+├── /Services                                # Layer 2 — Business Logic
+│   ├── ShippingService.cs
 │   └── /Interfaces
 │       └── IShippingService.cs
 │
-├── ShippingService.Domain/
-│   ├── ShippingService.Domain.csproj
-│   ├── /Entities
-│   │   ├── ShippingStatus.cs                # Lookup: Pending, Shipped, Delivered, etc.
-│   │   ├── OrderShippingStatus.cs           # Current state of a specific order
-│   │   └── OrderShippingHistory.cs          # Historical log entries
+├── /Repository                              # Layer 3 — Data Access
+│   ├── ShippingRepository.cs
 │   └── /Interfaces
-│       └── IShippingRepository.cs           # Repository Layer — Interface
+│       └── IShippingRepository.cs
 │
-└── ShippingService.Infrastructure/
-    ├── ShippingService.Infrastructure.csproj
-    ├── /Persistence                         # Database Layer
-    │   ├── ShippingDbContext.cs
-    │   └── /Migrations
-    ├── /Repositories                        # Repository Layer — Implementation
-    │   └── ShippingRepository.cs
-    └── /Configuration
-        ├── ShippingStatusConfiguration.cs
-        └── OrderShippingHistoryConfiguration.cs
-</code></pre>
-<hr>
-<h2>API Gateway (Optional)</h2>
-<p>Routes external requests to the appropriate downstream service.</p>
-<pre><code>/ApiGateway
-    ApiGateway.csproj
-    Program.cs
-    appsettings.json
-    ocelot.json                              # Ocelot route configuration
-</code></pre>
-<hr>
-<h2>Key Design Decisions</h2>
+├── /Database                                # Layer 4 — Database
+│   ├── ShippingDbContext.cs
+│   └── /Migrations
+│
+├── /Models
+│   ├── ShippingStatus.cs                    # Lookup: Pending, Shipped, Delivered, etc.
+│   ├── OrderShippingStatus.cs               # Current state of a specific order
+│   └── OrderShippingHistory.cs              # Historical log entries
+│
+└── /DTOs
+    ├── ShippingDto.cs
+    └── ShippingHistoryDto.cs
+```
 
-Concern | Decision
--- | --
-Service isolation | Each service has its own .sln-level projects and its own DbContext / database
-SharedKernel | Passive library — shared types, middleware, logging abstractions. No HTTP, no business logic, no runtime of its own
-OrchestratorService | Active microservice — owns saga state in its own DB, calls downstream services over HTTP, implements compensation on failure
-Product + Inventory merge | Merged into ProductCatalogService — stock level is a property of a product, not a separate bounded context
-Layer naming | .Domain / .Application / .Infrastructure are kept — these are the .NET clean architecture standard names, not renamed to generic terms
-Validation | Lives in Application layer using FluentValidation — closest to where input enters business logic
-Middleware | ExceptionHandlingMiddleware and RequestLoggingMiddleware live in SharedKernel and are registered in each service's Program.cs
-Logging | ILoggerService / LoggerService in SharedKernel — shared abstraction, each service injects its own instance
-Communication | Services communicate via HTTP (typed clients in Infrastructure) or a message broker — never via a shared database
-Migrations | Each Infrastructure project owns its own EF Core migrations, scoped to its own DbContext
+---
 
-</body></html><!--EndFragment-->
-</body>
-</html>
+## Orchestrator Service
+
+```
+/OrchestratorService
+│
+├── OrchestratorService.sln
+├── OrchestratorService.csproj
+├── Program.cs
+├── appsettings.json
+├── Dockerfile
+│
+├── /API                                     # Layer 1 — Presentation
+│   └── /Controllers
+│       └── WorkflowController.cs            # e.g. POST /checkout, POST /cancel-order
+│
+├── /Services                                # Layer 2 — Business Logic (Saga / Workflow)
+│   ├── CheckoutWorkflow.cs
+│   ├── CancelOrderWorkflow.cs
+│   └── /Interfaces
+│       └── IWorkflowService.cs
+│
+├── /Repository                              # Layer 3 — Data Access (saga state persistence)
+│   ├── WorkflowRepository.cs
+│   └── /Interfaces
+│       └── IWorkflowRepository.cs
+│
+├── /Database                                # Layer 4 — Database (saga state store)
+│   ├── OrchestratorDbContext.cs
+│   └── /Migrations
+│
+├── /HttpClients                             # Typed HTTP clients to downstream services
+│   ├── ProductCatalogClient.cs
+│   ├── InventoryClient.cs
+│   ├── CartClient.cs
+│   ├── OrderClient.cs
+│   ├── PaymentClient.cs
+│   └── ShippingClient.cs
+│
+├── /Models
+│   └── WorkflowState.cs                     # Tracks saga progress and compensation steps
+│
+└── /DTOs
+    ├── CheckoutRequestDto.cs
+    └── WorkflowStatusDto.cs
+```
+
+---
+
+## Key Design Decisions
+
+| Decision | Rationale |
+|---|---|
+| **One `.sln` per service** | Full team and deployment independence — each service is built, tested, and deployed separately |
+| **One project per service** | Layered architecture uses folders not projects — simpler than Clean Architecture's 4-project split |
+| **Separate Inventory Service** | Inventory transactions are a distinct bounded context from product catalog data |
+| **`/HttpClients` in Orchestrator** | Orchestrator never shares a DB with other services — all cross-service calls go through typed HTTP clients |
+| **`/Models` instead of `/Domain`** | Layered architecture term — no pretense of DDD; just plain entity classes |
+| **`docker-compose.yml` at root** | Single compose file spins up all service containers regardless of separate solutions |
