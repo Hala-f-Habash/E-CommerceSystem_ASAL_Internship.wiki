@@ -902,7 +902,7 @@ http /api/v1
 
 # 🛒 Cart Module
 
-**Entities:** `Cart` · `CartItem` · `CartPayment`
+**Entities:** `Cart` · `CartItem`  
 
 > **Structural change:** One cart per customer (1-1 enforced). Cart, items, and cart payment are **hard deleted** after a successful order is created. `CartPayment` is a new sub-resource.
 
@@ -1123,7 +1123,7 @@ http /api/v1
 
 # 📑 Orders Module
 
-**Entities:** `Order` · `OrderItem` · `OrderPayment`
+**Entities:** `Order` · `OrderItem` 
 
 <details open>
 <summary><strong>📦 Orders</strong></summary>
@@ -1375,6 +1375,8 @@ http /api/v1
 ---
 
 # 💳 Payment Module
+
+**Entities:** `CartPayment` ·  `OrderPayment`
 
 <details>
 <summary><strong>💳 Cart Payment</strong></summary>
