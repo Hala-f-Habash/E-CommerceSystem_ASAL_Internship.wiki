@@ -139,21 +139,7 @@
 
 ---
 
-### CartPayment
-> Payment taken against the cart before the order is created.
-> On checkout success, its data is copied into `OrderPayment` and then deleted.
 
-| Column | Type | Constraints | Notes |
-|--------|------|-------------|-------|
-| `Id` | INT | PK, AUTO_INCREMENT | |
-| `CartId` | INT | FK → Cart(Id), NOT NULL, UNIQUE | 1-1 with Cart |
-| `PaymentAmount` | DECIMAL(10,2) | NOT NULL | Must match `Cart.TotalAmount` |
-| `PaymentMethod` | NVARCHAR(30) | NOT NULL | `credit_card` \| `debit_card` \| `cash` \| `bank_transfer` |
-| `PaymentStatus` | NVARCHAR(20) | NOT NULL, DEFAULT `'pending'` | `pending` \| `paid` \| `failed` |
-| `TransactionReference` | NVARCHAR(100) | NOT NULL, UNIQUE | e.g. `TXN-20240601-001` |
-| `PaymentDate` | DATETIME | NOT NULL, DEFAULT NOW() | |
-
----
 
 ## 📑 Order Module
 
@@ -190,6 +176,28 @@
 
 ---
 
+
+
+## 💳 Payment Module 
+
+--- 
+
+### CartPayment
+> Payment taken against the cart before the order is created.
+> On checkout success, its data is copied into `OrderPayment` and then deleted.
+
+| Column | Type | Constraints | Notes |
+|--------|------|-------------|-------|
+| `Id` | INT | PK, AUTO_INCREMENT | |
+| `CartId` | INT | FK → Cart(Id), NOT NULL, UNIQUE | 1-1 with Cart |
+| `PaymentAmount` | DECIMAL(10,2) | NOT NULL | Must match `Cart.TotalAmount` |
+| `PaymentMethod` | NVARCHAR(30) | NOT NULL | `credit_card` \| `debit_card` \| `cash` \| `bank_transfer` |
+| `PaymentStatus` | NVARCHAR(20) | NOT NULL, DEFAULT `'pending'` | `pending` \| `paid` \| `failed` |
+| `TransactionReference` | NVARCHAR(100) | NOT NULL, UNIQUE | e.g. `TXN-20240601-001` |
+| `PaymentDate` | DATETIME | NOT NULL, DEFAULT NOW() | |
+
+---
+
 ### OrderPayment
 > Copied from `CartPayment` on checkout success. `OrderId` is always populated — no nullable foreign key needed here.
 
@@ -206,6 +214,8 @@
 > `OrderPayment.PaymentStatus` only holds post-success states (`paid` \| `refunded`). Pre-order payment states (`pending` \| `failed`) live on `CartPayment` and are never copied to `OrderPayment`.
 
 ---
+
+
 
 ## 🚚 Shipping Module
 
