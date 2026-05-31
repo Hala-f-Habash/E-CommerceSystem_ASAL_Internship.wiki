@@ -1,5 +1,3 @@
-
-
 # 🛒 E-Commerce API Documentation
 
 <p align="center">
@@ -370,6 +368,8 @@ http /api/v1
 
 **Entities:** `Product` · `Category`
 
+> ⚠️ **Structural change:** `availableQuantity` and `availabilityStatus` have been moved out of the Product table into `ProductInventory`, owned by the Inventory Service. Product endpoints no longer include or accept these fields.
+
 <details open>
 <summary><strong>🛍️ Products</strong></summary>
 
@@ -402,10 +402,8 @@ http /api/v1
       "name": "Milk",
       "description": "Fresh dairy milk",
       "price": 12.50,
-      "availableQuantity": 50,
       "categoryId": 2,
       "category": "Dairy",
-      "availabilityStatus": "available",
       "creationDate": "2024-03-10T09:00:00Z"
     }
   ],
@@ -428,10 +426,8 @@ http /api/v1
   "name": "Milk",
   "description": "Fresh dairy milk",
   "price": 12.50,
-  "availableQuantity": 50,
   "categoryId": 2,
   "category": "Dairy",
-  "availabilityStatus": "available",
   "creationDate": "2024-03-10T09:00:00Z"
 }
 ```
@@ -454,9 +450,7 @@ http /api/v1
   "name": "Milk",
   "description": "Fresh dairy milk",
   "price": 12.50,
-  "categoryId": 2,
-  "availableQuantity": 50,
-  "availabilityStatus": "available"
+  "categoryId": 2
 }
 ```
 
@@ -467,12 +461,12 @@ http /api/v1
   "name": "Milk",
   "description": "Fresh dairy milk",
   "price": 12.50,
-  "availableQuantity": 50,
   "categoryId": 2,
-  "availabilityStatus": "available",
   "creationDate": "2024-06-01T08:00:00Z"
 }
 ```
+
+> A corresponding `ProductInventory` record is created automatically by the Inventory Service with `availableQuantity: 0` and `availabilityStatus: "inactive"`. Update it via `PATCH /inventory/products/{productId}`.
 
 ---
 
@@ -484,8 +478,7 @@ http /api/v1
   "name": "Milk",
   "description": "Fresh dairy milk",
   "price": 12.50,
-  "categoryId": 2,
-  "availableQuantity": 50
+  "categoryId": 2
 }
 ```
 
@@ -518,9 +511,7 @@ http /api/v1
   "name": "Milk - Updated",
   "description": "Premium fresh dairy milk",
   "price": 14.00,
-  "categoryId": 2,
-  "availableQuantity": 75,
-  "availabilityStatus": "available"
+  "categoryId": 2
 }
 ```
 
@@ -531,9 +522,7 @@ http /api/v1
   "name": "Milk - Updated",
   "description": "Premium fresh dairy milk",
   "price": 14.00,
-  "availableQuantity": 75,
   "categoryId": 2,
-  "availabilityStatus": "available",
   "creationDate": "2024-03-10T09:00:00Z"
 }
 ```
@@ -679,22 +668,24 @@ http /api/v1
 
 # 📊 Inventory Module
 
-**Entities:** `InventoryTransaction`
+**Entities:** `ProductInventory` · `InventoryTransaction`
+
+> **Structural change:** The Inventory module now owns `availableQuantity` and `availabilityStatus` via the `ProductInventory` table (1-1 with `Product`). All stock state reads and writes go through this module.
 
 <details open>
-<summary><strong>📦 Inventory</strong></summary>
+<summary><strong>🗃️ Product Inventory (Stock State)</strong></summary>
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory` | List all inventory transactions |
-| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory/{productId}` | Get stock level and transactions |
-| ![POST](https://img.shields.io/badge/POST-green) | `/inventory/transactions` | Record stock movement |
-| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory/{productId}/transactions` | Transaction history |
-| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory/low-stock` | List low stock products |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory/products` | List inventory state for all products |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory/products/{productId}` | Get inventory state for a product |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/inventory/products/{productId}/quantity` | Update available quantity |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/inventory/products/{productId}/status` | Update availability status |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory/low-stock` | List products below stock threshold |
 
 ---
 
-### GET `/inventory`
+### GET `/inventory/products`
 
 **Query Parameters:** `?page=1&limit=10`
 
@@ -706,97 +697,82 @@ http /api/v1
       "id": 1,
       "productId": 5,
       "productName": "Milk",
-      "quantityChange": 20,
-      "type": "restock",
-      "date": "2024-05-20T14:00:00Z"
+      "availableQuantity": 50,
+      "availabilityStatus": "available"
     }
   ],
   "pagination": {
     "page": 1,
     "limit": 10,
-    "total": 200
+    "total": 80
   }
 }
 ```
 
 ---
 
-### GET `/inventory/{productId}`
+### GET `/inventory/products/{productId}`
 
 **Response `200 OK`**
 ```json
 {
+  "id": 1,
   "productId": 5,
   "productName": "Milk",
-  "currentStock": 50,
-  "transactions": [
-    {
-      "id": 1,
-      "quantityChange": 20,
-      "type": "restock",
-      "date": "2024-05-20T14:00:00Z"
-    }
-  ]
+  "availableQuantity": 50,
+  "availabilityStatus": "available"
+}
+```
+
+**Response `404 Not Found`**
+```json
+{
+  "error": "Inventory record not found for product",
+  "productId": 5
 }
 ```
 
 ---
 
-### POST `/inventory/transactions`
+### PATCH `/inventory/products/{productId}/quantity`
 
 **Request Body**
 ```json
 {
-  "productId": 5,
-  "quantityChange": 20,
-  "type": "restock"
+  "availableQuantity": 75
 }
 ```
-
-> `type` accepts: `restock` | `adjustment` | `return` | `purchase`
-
-**Response `201 Created`**
-```json
-{
-  "id": 10,
-  "productId": 5,
-  "productName": "Milk",
-  "quantityChange": 20,
-  "type": "restock",
-  "date": "2024-06-01T10:00:00Z"
-}
-```
-
----
-
-### GET `/inventory/{productId}/transactions`
-
-**Query Parameters:** `?page=1&limit=10`
 
 **Response `200 OK`**
 ```json
 {
   "productId": 5,
   "productName": "Milk",
-  "data": [
-    {
-      "id": 1,
-      "quantityChange": 20,
-      "type": "restock",
-      "date": "2024-05-20T14:00:00Z"
-    },
-    {
-      "id": 2,
-      "quantityChange": -5,
-      "type": "adjustment",
-      "date": "2024-05-22T09:00:00Z"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 12
-  }
+  "availableQuantity": 75,
+  "message": "Quantity updated successfully"
+}
+```
+
+---
+
+### PATCH `/inventory/products/{productId}/status`
+
+**Request Body**
+```json
+{
+  "availabilityStatus": "available"
+}
+```
+
+> `availabilityStatus` accepts: `available` | `out_of_stock` | `inactive` | `discontinued`
+
+**Response `200 OK`**
+```json
+{
+  "productId": 5,
+  "productName": "Milk",
+  "availabilityStatus": "available",
+  "message": "Availability status updated successfully"
 }
 ```
 
@@ -823,11 +799,112 @@ http /api/v1
 
 </details>
 
+<details>
+<summary><strong>📦 Inventory Transactions</strong></summary>
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory/transactions` | List all inventory transactions |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/inventory/transactions/{productId}` | Get transactions for a product |
+| ![POST](https://img.shields.io/badge/POST-green) | `/inventory/transactions` | Record a stock movement |
+
+---
+
+### GET `/inventory/transactions`
+
+**Query Parameters:** `?page=1&limit=10`
+
+**Response `200 OK`**
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "productId": 5,
+      "productName": "Milk",
+      "quantityChange": 20,
+      "type": "restock",
+      "date": "2024-05-20T14:00:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 200
+  }
+}
+```
+
+---
+
+### GET `/inventory/transactions/{productId}`
+
+**Query Parameters:** `?page=1&limit=10`
+
+**Response `200 OK`**
+```json
+{
+  "productId": 5,
+  "productName": "Milk",
+  "data": [
+    {
+      "id": 1,
+      "quantityChange": 20,
+      "type": "restock",
+      "date": "2024-05-20T14:00:00Z"
+    },
+    {
+      "id": 2,
+      "quantityChange": -3,
+      "type": "purchase",
+      "date": "2024-06-01T10:06:00Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "limit": 10,
+    "total": 12
+  }
+}
+```
+
+---
+
+### POST `/inventory/transactions`
+
+**Request Body**
+```json
+{
+  "productId": 5,
+  "quantityChange": 20,
+  "type": "restock"
+}
+```
+
+> `type` accepts: `restock` | `adjustment` | `return` | `purchase`
+> Use negative `quantityChange` with `purchase` or `adjustment` to decrement stock.
+
+**Response `201 Created`**
+```json
+{
+  "id": 10,
+  "productId": 5,
+  "productName": "Milk",
+  "quantityChange": 20,
+  "type": "restock",
+  "date": "2024-06-01T10:00:00Z"
+}
+```
+
+</details>
+
 ---
 
 # 🛒 Cart Module
 
-**Entities:** `Cart` · `CartItem`
+**Entities:** `Cart` · `CartItem` · `CartPayment`
+
+> **Structural change:** One cart per customer (1-1 enforced). Cart, items, and cart payment are **hard deleted** after a successful order is created. `CartPayment` is a new sub-resource.
 
 <details open>
 <summary><strong>🧺 Cart</strong></summary>
@@ -836,7 +913,7 @@ http /api/v1
 |--------|----------|-------------|
 | ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/cart` | Get active cart |
 | ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/cart` | Create cart |
-| ![DELETE](https://img.shields.io/badge/DELETE-red) | `/customers/{id}/cart` | Clear cart |
+| ![DELETE](https://img.shields.io/badge/DELETE-red) | `/customers/{id}/cart` | Hard delete cart (cascades to items and payment) |
 
 ---
 
@@ -890,7 +967,7 @@ http /api/v1
 **Response `409 Conflict`**
 ```json
 {
-  "error": "An active cart already exists for this customer",
+  "error": "A cart already exists for this customer",
   "cartId": 1
 }
 ```
@@ -899,11 +976,13 @@ http /api/v1
 
 ### DELETE `/customers/{id}/cart`
 
+> Hard deletes the cart along with all its items and its payment record. Called by the Orchestrator after successful order creation.
+
 **Response `200 OK`**
 ```json
 {
   "customerId": 1,
-  "message": "Cart cleared successfully"
+  "message": "Cart and associated data deleted successfully"
 }
 ```
 
@@ -1039,11 +1118,108 @@ http /api/v1
 
 </details>
 
+<details>
+<summary><strong>💳 Cart Payment</strong></summary>
+
+> Payment is taken against the cart before the order is created. On checkout success, this data is copied to `OrderPayment` and the cart (including this record) is deleted.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/cart/payment` | Get cart payment |
+| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/cart/payment` | Create cart payment |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/customers/{id}/cart/payment/status` | Update cart payment status |
+
+---
+
+### GET `/customers/{id}/cart/payment`
+
+**Response `200 OK`**
+```json
+{
+  "id": 7,
+  "cartId": 1,
+  "paymentAmount": 87.50,
+  "paymentMethod": "credit_card",
+  "paymentStatus": "pending",
+  "transactionReference": "TXN-20240601-001",
+  "paymentDate": "2024-06-01T10:05:00Z"
+}
+```
+
+**Response `404 Not Found`**
+```json
+{
+  "error": "No payment found for this cart",
+  "customerId": 1
+}
+```
+
+---
+
+### POST `/customers/{id}/cart/payment`
+
+**Request Body**
+```json
+{
+  "paymentMethod": "credit_card",
+  "paymentAmount": 87.50
+}
+```
+
+> `paymentMethod` accepts: `credit_card` | `debit_card` | `cash` | `bank_transfer`
+
+**Response `201 Created`**
+```json
+{
+  "id": 7,
+  "cartId": 1,
+  "paymentAmount": 87.50,
+  "paymentMethod": "credit_card",
+  "paymentStatus": "pending",
+  "transactionReference": "TXN-20240601-001",
+  "paymentDate": "2024-06-01T10:05:00Z"
+}
+```
+
+**Response `409 Conflict`**
+```json
+{
+  "error": "A payment already exists for this cart",
+  "cartId": 1,
+  "existingPaymentId": 7
+}
+```
+
+---
+
+### PATCH `/customers/{id}/cart/payment/status`
+
+**Request Body**
+```json
+{
+  "paymentStatus": "paid"
+}
+```
+
+> `paymentStatus` accepts: `pending` | `paid` | `failed`
+
+**Response `200 OK`**
+```json
+{
+  "id": 7,
+  "cartId": 1,
+  "paymentStatus": "paid",
+  "message": "Payment status updated successfully"
+}
+```
+
+</details>
+
 ---
 
 # 📑 Orders Module
 
-**Entities:** `Order` · `OrderItem`
+**Entities:** `Order` · `OrderItem` · `OrderPayment`
 
 <details open>
 <summary><strong>📦 Orders</strong></summary>
@@ -1053,8 +1229,8 @@ http /api/v1
 | ![GET](https://img.shields.io/badge/GET-blue) | `/orders` | List all orders |
 | ![GET](https://img.shields.io/badge/GET-blue) | `/orders/{id}` | Get order by ID |
 | ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/orders` | List customer orders |
-| ![POST](https://img.shields.io/badge/POST-green) | `/orders` | Place new order |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/orders/{id}/status`    | update order status (confirm, cancel, etc.)|
+| ![POST](https://img.shields.io/badge/POST-green) | `/orders` | Create order from cart |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/orders/{id}/status` | Update order status |
 | ![DELETE](https://img.shields.io/badge/DELETE-red) | `/orders/{id}` | Delete order (Admin) |
 
 ---
@@ -1127,7 +1303,7 @@ http /api/v1
       "id": 1,
       "orderDate": "2024-06-01T10:00:00Z",
       "totalAmount": 87.50,
-      "orderStatus": "pending"
+      "orderStatus": "confirmed"
     },
     {
       "id": 2,
@@ -1143,20 +1319,16 @@ http /api/v1
 
 ### POST `/orders`
 
+> Creates the order from cart data. Items and totals are copied from the cart — the `items` array in the body tells the Order Service which products and quantities to record.
+
 **Request Body**
 ```json
 {
   "customerId": 1,
   "addressId": 3,
   "items": [
-    {
-      "productId": 5,
-      "quantity": 3
-    },
-    {
-      "productId": 8,
-      "quantity": 2
-    }
+    { "productId": 5, "quantity": 3 },
+    { "productId": 8, "quantity": 2 }
   ]
 }
 ```
@@ -1164,10 +1336,10 @@ http /api/v1
 **Response `201 Created`**
 ```json
 {
-  "id": 1,
+  "id": 15,
   "customerId": 1,
   "userName": "John Doe",
-  "orderDate": "2024-06-01T10:00:00Z",
+  "orderDate": "2024-06-01T10:05:00Z",
   "totalAmount": 87.50,
   "deliveryAddress": "Apartment 4B, Building 12, Nablus, Palestine",
   "contactPhone": "+970599999999",
@@ -1193,21 +1365,6 @@ http /api/v1
 }
 ```
 
-**Response `400 Bad Request`**
-```json
-{
-  "error": "Insufficient stock for one or more items",
-  "details": [
-    {
-      "productId": 5,
-      "productName": "Milk",
-      "requested": 3,
-      "available": 1
-    }
-  ]
-}
-```
-
 ---
 
 ### PATCH `/orders/{id}/status`
@@ -1215,25 +1372,28 @@ http /api/v1
 **Request Body**
 ```json
 {
-  "status": "cancelled"
+  "orderStatus": "confirmed"
 }
 ```
+
+> `orderStatus` accepts: `pending` | `confirmed` | `processing` | `shipped` | `delivered` | `cancelled`
 
 **Response `200 OK`**
 ```json
 {
-  "id": 1,
-  "orderStatus": "cancelled",
-  "message": "Order cancelled successfully"
+  "id": 15,
+  "orderStatus": "confirmed",
+  "message": "Order status updated successfully"
 }
 ```
 
 **Response `409 Conflict`**
 ```json
 {
-  "error": "Order cannot be cancelled",
-  "currentStatus": "shipped",
-  "message": "Only pending orders can be cancelled"
+  "error": "Invalid status transition",
+  "currentStatus": "delivered",
+  "requestedStatus": "confirmed",
+  "message": "Cannot transition from delivered to confirmed"
 }
 ```
 
@@ -1308,70 +1468,16 @@ http /api/v1
 
 </details>
 
----
+<details>
+<summary><strong>💳 Order Payment</strong></summary>
 
-# 💳 Payment Module
-
-**Entities:** `Payment`
-
-<details open>
-<summary><strong>💰 Payments</strong></summary>
+> Created from `CartPayment` data on checkout success. `OrderId` is always populated. Only holds post-success states.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| ![GET](https://img.shields.io/badge/GET-blue) | `/payments` | List all payments |
-| ![GET](https://img.shields.io/badge/GET-blue) | `/payments/{id}` | Get payment by ID |
 | ![GET](https://img.shields.io/badge/GET-blue) | `/orders/{id}/payment` | Get order payment |
-| ![POST](https://img.shields.io/badge/POST-green) | `/payments` | Initiate payment |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/payments/{id}/refund` | Refund payment |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/payments/{id}/status` | Update payment status |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/payments/{id}/order`  | Update payment orderId|
-
-
----
-
-### GET `/payments`
-
-**Query Parameters:** `?status=pending`, `?page=1&limit=10`
-
-**Response `200 OK`**
-```json
-{
-  "data": [
-    {
-      "id": 1,
-      "orderId": 1,
-      "paymentAmount": 87.50,
-      "paymentMethod": "credit_card",
-      "paymentStatus": "paid",
-      "transactionReference": "TXN-20240601-001",
-      "paymentDate": "2024-06-01T10:05:00Z"
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 80
-  }
-}
-```
-
----
-
-### GET `/payments/{id}`
-
-**Response `200 OK`**
-```json
-{
-  "id": 1,
-  "orderId": 1,
-  "paymentAmount": 87.50,
-  "paymentMethod": "credit_card",
-  "paymentStatus": "paid",
-  "transactionReference": "TXN-20240601-001",
-  "paymentDate": "2024-06-01T10:05:00Z"
-}
-```
+| ![POST](https://img.shields.io/badge/POST-green) | `/orders/{id}/payment` | Create order payment (from cart payment data) |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/orders/{id}/payment/refund` | Refund order payment |
 
 ---
 
@@ -1380,63 +1486,71 @@ http /api/v1
 **Response `200 OK`**
 ```json
 {
-  "orderId": 1,
-  "payment": {
-    "id": 1,
-    "paymentAmount": 87.50,
-    "paymentMethod": "credit_card",
-    "paymentStatus": "paid",
-    "transactionReference": "TXN-20240601-001",
-    "paymentDate": "2024-06-01T10:05:00Z"
-  }
-}
-```
-
----
-
-### POST `/payments`
-
-**Request Body**
-```json
-{
-  "orderId": 1,
-  "paymentMethod": "credit_card",
-  "paymentAmount": 87.50
-}
-```
-
-> `paymentMethod` accepts: `credit_card` | `debit_card` | `cash` | `bank_transfer`
-
-**Response `201 Created`**
-```json
-{
-  "id": 1,
-  "orderId": 1,
+  "id": 3,
+  "orderId": 15,
   "paymentAmount": 87.50,
   "paymentMethod": "credit_card",
-  "paymentStatus": "pending",
+  "paymentStatus": "paid",
   "transactionReference": "TXN-20240601-001",
   "paymentDate": "2024-06-01T10:05:00Z"
 }
 ```
 
-**Response `400 Bad Request`**
+**Response `404 Not Found`**
 ```json
 {
-  "error": "Payment already exists for this order",
-  "orderId": 1,
-  "existingPaymentId": 1
+  "error": "No payment found for this order",
+  "orderId": 15
 }
 ```
 
 ---
 
-### PATCH `/payments/{id}/refund`
+### POST `/orders/{id}/payment`
+
+> Called by the Orchestrator to persist the payment record under the order after successful cart payment.
+
+**Request Body**
+```json
+{
+  "paymentAmount": 87.50,
+  "paymentMethod": "credit_card",
+  "transactionReference": "TXN-20240601-001",
+  "paymentDate": "2024-06-01T10:05:00Z"
+}
+```
+
+**Response `201 Created`**
+```json
+{
+  "id": 3,
+  "orderId": 15,
+  "paymentAmount": 87.50,
+  "paymentMethod": "credit_card",
+  "paymentStatus": "paid",
+  "transactionReference": "TXN-20240601-001",
+  "paymentDate": "2024-06-01T10:05:00Z"
+}
+```
+
+**Response `409 Conflict`**
+```json
+{
+  "error": "A payment already exists for this order",
+  "orderId": 15,
+  "existingPaymentId": 3
+}
+```
+
+---
+
+### PATCH `/orders/{id}/payment/refund`
 
 **Response `200 OK`**
 ```json
 {
-  "id": 1,
+  "id": 3,
+  "orderId": 15,
   "paymentStatus": "refunded",
   "transactionReference": "TXN-20240601-001",
   "message": "Refund initiated successfully"
@@ -1447,48 +1561,8 @@ http /api/v1
 ```json
 {
   "error": "Refund not applicable",
-  "currentStatus": "pending",
-  "message": "Only paid payments can be refunded"
-}
-```
-
----
-
-### PATCH `/payments/{id}/status`
-
-**Request Body**
-```json
-{
-  "paymentStatus": "paid"
-}
-```
-
-> `paymentStatus` accepts: `pending` | `paid` | `failed` | `refunded`
-
-**Response `200 OK`**
-```json
-{
-  "id": 1,
-  "paymentStatus": "paid",
-  "message": "Payment status updated successfully"
-}
-```
-
-### PATCH `/payments/{id}/order`
-
-**Request Body**
-```json
-{
-  "orderId": 115
-}
-```
-
-**Response `200 OK`**
-```json
-{
-  "id": 1
-  "orderId": 115,
-  "message": "Order ID updated successfully"
+  "currentStatus": "refunded",
+  "message": "Payment has already been refunded"
 }
 ```
 
@@ -1807,9 +1881,12 @@ http /api/v1
 ```
 
 </details>
+
+---
+
 # 🔄 Batch & Validation Endpoints
 
-> Addendum to the main API documentation. All endpoints follow `http/api/v1`.
+> All endpoints follow `http /api/v1`.
 
 ---
 
@@ -1823,12 +1900,11 @@ http /api/v1
 | ![POST](https://img.shields.io/badge/POST-green) | `/products/batch/query` | Fetch specific products by IDs |
 | ![POST](https://img.shields.io/badge/POST-green) | `/products/batch/save` | Create or update multiple products |
 | ![POST](https://img.shields.io/badge/POST-green) | `/products/batch/validate` | Validate multiple product payloads without persisting |
-| ![POST](https://img.shields.io/badge/POST-green) | `/products/batch/checkout-validation` | Validate quantity and availability for checkout |
+| ![POST](https://img.shields.io/badge/POST-green) | `/products/batch/validate-availability` | Validate availability status per product for checkout |
 
 ---
 
 ### POST `/products/batch/query`
-Fetch a specific set of products by their IDs. Replaces multiple `GET /products/{id}` calls.
 
 **Request Body**
 ```json
@@ -1846,10 +1922,8 @@ Fetch a specific set of products by their IDs. Replaces multiple `GET /products/
       "name": "Milk",
       "description": "Fresh dairy milk",
       "price": 12.50,
-      "availableQuantity": 50,
       "categoryId": 2,
       "category": "Dairy",
-      "availabilityStatus": "available",
       "creationDate": "2024-03-10T09:00:00Z"
     },
     {
@@ -1857,10 +1931,8 @@ Fetch a specific set of products by their IDs. Replaces multiple `GET /products/
       "name": "Cheese",
       "description": "Aged cheddar cheese",
       "price": 25.00,
-      "availableQuantity": 30,
       "categoryId": 2,
       "category": "Dairy",
-      "availabilityStatus": "available",
       "creationDate": "2024-03-12T09:00:00Z"
     }
   ],
@@ -1883,7 +1955,6 @@ Fetch a specific set of products by their IDs. Replaces multiple `GET /products/
 ---
 
 ### POST `/products/batch/save`
-Create or update multiple products in one request. Each item is treated independently — partial success is allowed.
 
 **Request Body**
 ```json
@@ -1893,17 +1964,13 @@ Create or update multiple products in one request. Each item is treated independ
       "name": "Milk",
       "description": "Fresh dairy milk",
       "price": 12.50,
-      "categoryId": 2,
-      "availableQuantity": 50,
-      "availabilityStatus": "available"
+      "categoryId": 2
     },
     {
       "name": "Yogurt",
       "description": "Natural plain yogurt",
       "price": 8.00,
-      "categoryId": 2,
-      "availableQuantity": 100,
-      "availabilityStatus": "available"
+      "categoryId": 2
     }
   ]
 }
@@ -1926,9 +1993,7 @@ Create or update multiple products in one request. Each item is treated independ
         "name": "Milk",
         "description": "Fresh dairy milk",
         "price": 12.50,
-        "availableQuantity": 50,
         "categoryId": 2,
-        "availabilityStatus": "available",
         "creationDate": "2024-06-01T08:00:00Z"
       }
     },
@@ -1947,7 +2012,6 @@ Create or update multiple products in one request. Each item is treated independ
 ---
 
 ### POST `/products/batch/validate`
-Validate multiple product payloads at once without persisting. Useful for bulk import pre-checks.
 
 **Request Body**
 ```json
@@ -1957,17 +2021,13 @@ Validate multiple product payloads at once without persisting. Useful for bulk i
       "name": "Milk",
       "description": "Fresh dairy milk",
       "price": 12.50,
-      "categoryId": 2,
-      "availableQuantity": 50,
-      "availabilityStatus": "available"
+      "categoryId": 2
     },
     {
       "name": "",
       "description": "No name product",
       "price": -5.00,
-      "categoryId": 99,
-      "availableQuantity": 10,
-      "availabilityStatus": "available"
+      "categoryId": 99
     }
   ]
 }
@@ -2001,55 +2061,36 @@ Validate multiple product payloads at once without persisting. Useful for bulk i
 
 ---
 
-### POST `/products/batch/checkout-validation`
-Validates that each product in the checkout list has sufficient quantity and is currently available. Called by the Orchestrator during the checkout workflow — **does not decrement stock**.
+### POST `/products/batch/validate-availability`
+
+> Called by the Orchestrator during checkout — Step 1 of 2.
+> Checks that each product **exists** and its `availabilityStatus` is `available`.
+> Does **not** check stock quantity — that is handled by `/inventory/batch/validate-stock`.
 
 **Request Body**
 ```json
 {
   "items": [
-    {
-      "productId": 1,
-      "requestedQuantity": 3
-    },
-    {
-      "productId": 5,
-      "requestedQuantity": 2
-    },
-    {
-      "productId": 8,
-      "requestedQuantity": 1
-    }
+    { "productId": 5 },
+    { "productId": 8 }
   ]
 }
 ```
 
-**Response `200 OK`** — all items passed
+**Response `200 OK` — all available**
 ```json
 {
   "valid": true,
   "items": [
     {
-      "productId": 1,
-      "productName": "Milk",
-      "requestedQuantity": 3,
-      "availableQuantity": 50,
-      "availabilityStatus": "available",
-      "valid": true
-    },
-    {
       "productId": 5,
-      "productName": "Cheese",
-      "requestedQuantity": 2,
-      "availableQuantity": 30,
+      "productName": "Milk",
       "availabilityStatus": "available",
       "valid": true
     },
     {
       "productId": 8,
-      "productName": "Yogurt",
-      "requestedQuantity": 1,
-      "availableQuantity": 20,
+      "productName": "Cheese",
       "availabilityStatus": "available",
       "valid": true
     }
@@ -2057,45 +2098,118 @@ Validates that each product in the checkout list has sufficient quantity and is 
 }
 ```
 
-**Response `200 OK`** — one or more items failed validation
+**Response `200 OK` — one or more unavailable**
 ```json
 {
   "valid": false,
   "items": [
     {
-      "productId": 1,
+      "productId": 5,
       "productName": "Milk",
-      "requestedQuantity": 3,
-      "availableQuantity": 50,
       "availabilityStatus": "available",
       "valid": true
     },
     {
-      "productId": 5,
-      "productName": "Cheese",
-      "requestedQuantity": 2,
-      "availableQuantity": 1,
-      "availabilityStatus": "available",
-      "valid": false,
-      "reason": "Insufficient stock"
-    },
-    {
       "productId": 8,
-      "productName": "Yogurt",
-      "requestedQuantity": 1,
-      "availableQuantity": 0,
-      "availabilityStatus": "out_of_stock",
+      "productName": "Cheese",
+      "availabilityStatus": "inactive",
       "valid": false,
-      "reason": "Product is out of stock"
+      "reason": "Product is not available for purchase"
     }
   ]
 }
 ```
 
-**Response `404 Not Found`** — one or more product IDs do not exist
+**Response `404 Not Found`**
 ```json
 {
   "error": "One or more products not found",
+  "notFound": [8]
+}
+```
+
+</details>
+
+---
+
+# 📊 Inventory Module — Batch & Validation
+
+<details open>
+<summary><strong>📦 Batch Operations</strong></summary>
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| ![POST](https://img.shields.io/badge/POST-green) | `/inventory/batch/validate-stock` | Validate stock quantity per item for checkout |
+
+---
+
+### POST `/inventory/batch/validate-stock`
+
+> Called by the Orchestrator during checkout — Step 2 of 2.
+> Checks that `availableQuantity >= requestedQuantity` for each item.
+> Does **not** decrement stock.
+
+**Request Body**
+```json
+{
+  "items": [
+    { "productId": 5, "requestedQuantity": 3 },
+    { "productId": 8, "requestedQuantity": 2 }
+  ]
+}
+```
+
+**Response `200 OK` — all sufficient**
+```json
+{
+  "valid": true,
+  "items": [
+    {
+      "productId": 5,
+      "productName": "Milk",
+      "requestedQuantity": 3,
+      "availableQuantity": 50,
+      "valid": true
+    },
+    {
+      "productId": 8,
+      "productName": "Cheese",
+      "requestedQuantity": 2,
+      "availableQuantity": 30,
+      "valid": true
+    }
+  ]
+}
+```
+
+**Response `200 OK` — one or more insufficient**
+```json
+{
+  "valid": false,
+  "items": [
+    {
+      "productId": 5,
+      "productName": "Milk",
+      "requestedQuantity": 3,
+      "availableQuantity": 50,
+      "valid": true
+    },
+    {
+      "productId": 8,
+      "productName": "Cheese",
+      "requestedQuantity": 2,
+      "availableQuantity": 1,
+      "valid": false,
+      "reason": "Insufficient stock"
+    }
+  ]
+}
+```
+
+**Response `404 Not Found`**
+```json
+{
+  "error": "One or more inventory records not found",
   "notFound": [8]
 }
 ```
@@ -2117,7 +2231,6 @@ Validates that each product in the checkout list has sufficient quantity and is 
 ---
 
 ### POST `/customers/batch/query`
-Fetch a specific set of customers by their IDs.
 
 **Request Body**
 ```json
@@ -2166,7 +2279,6 @@ Fetch a specific set of customers by their IDs.
 ---
 
 ### POST `/customers/batch/validate`
-Validate multiple customer payloads without persisting.
 
 **Request Body**
 ```json
@@ -2195,10 +2307,7 @@ Validate multiple customer payloads without persisting.
     "invalid": 1
   },
   "results": [
-    {
-      "index": 0,
-      "valid": true
-    },
+    { "index": 0, "valid": true },
     {
       "index": 1,
       "valid": false,
@@ -2228,7 +2337,6 @@ Validate multiple customer payloads without persisting.
 ---
 
 ### POST `/orders/batch/query`
-Fetch a specific set of orders by their IDs. Useful for admin dashboards or bulk status checks.
 
 **Request Body**
 ```json
@@ -2249,7 +2357,7 @@ Fetch a specific set of orders by their IDs. Useful for admin dashboards or bulk
       "totalAmount": 87.50,
       "deliveryAddress": "Apartment 4B, Building 12, Nablus, Palestine",
       "contactPhone": "+970599999999",
-      "orderStatus": "pending"
+      "orderStatus": "confirmed"
     },
     {
       "id": 2,
@@ -2286,8 +2394,11 @@ Fetch a specific set of orders by their IDs. Useful for admin dashboards or bulk
 
 | Decision | Rationale |
 |---|---|
-| `POST` for batch queries | `GET` with a body is non-standard; `POST /batch/query` is the accepted REST pattern for ID-based bulk fetches |
+| `availableQuantity` and `availabilityStatus` moved to Inventory | Clear bounded context separation — Product Service owns catalog data, Inventory Service owns stock state |
+| `CartPayment` as cart sub-resource | Payment occurs before the order exists; scoping it under the cart avoids a nullable `orderId` on `OrderPayment` |
+| `OrderPayment` only holds `paid` / `refunded` | Pre-order states (`pending`, `failed`) are transient and live only on `CartPayment` |
+| `DELETE /customers/{id}/cart` is a hard delete | Cart is a transient entity; after checkout succeeds it has no further purpose |
+| Two-step checkout validation | `validate-availability` is Product Service's concern; `validate-stock` is Inventory Service's concern — mixing them violated service boundaries |
+| `POST` for batch queries | `GET` with a body is non-standard; `POST /batch/query` is the accepted REST pattern |
 | `207 Multi-Status` for batch save | Allows partial success — each item reports its own status independently |
-| `200 OK` for checkout validation failure | The HTTP call itself succeeded; `valid: false` is a business result, not a transport error |
-| `checkout-validation` returns `200` even on failure | Lets the Orchestrator read the full per-item breakdown and decide compensation steps |
-| Checkout validation does **not** decrement stock | Stock reservation is a separate step in the saga, triggered only after payment confirmation |
+| `200 OK` for validation failures | The HTTP call succeeded; `valid: false` is a business result, not a transport error |
