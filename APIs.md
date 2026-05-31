@@ -985,10 +985,11 @@ http /api/v1
   "message": "Cart and associated data deleted successfully"
 }
 ```
-
 </details>
 
+
 <details>
+
 <summary><strong>🧾 Cart Items</strong></summary>
 
 | Method | Endpoint | Description |
@@ -1113,103 +1114,6 @@ http /api/v1
 {
   "id": 1,
   "message": "Item removed from cart successfully"
-}
-```
-
-</details>
-
-<details>
-<summary><strong>💳 Cart Payment</strong></summary>
-
-> Payment is taken against the cart before the order is created. On checkout success, this data is copied to `OrderPayment` and the cart (including this record) is deleted.
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/cart/payment` | Get cart payment |
-| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/cart/payment` | Create cart payment |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/customers/{id}/cart/payment/status` | Update cart payment status |
-
----
-
-### GET `/customers/{id}/cart/payment`
-
-**Response `200 OK`**
-```json
-{
-  "id": 7,
-  "cartId": 1,
-  "paymentAmount": 87.50,
-  "paymentMethod": "credit_card",
-  "paymentStatus": "pending",
-  "transactionReference": "TXN-20240601-001",
-  "paymentDate": "2024-06-01T10:05:00Z"
-}
-```
-
-**Response `404 Not Found`**
-```json
-{
-  "error": "No payment found for this cart",
-  "customerId": 1
-}
-```
-
----
-
-### POST `/customers/{id}/cart/payment`
-
-**Request Body**
-```json
-{
-  "paymentMethod": "credit_card",
-  "paymentAmount": 87.50
-}
-```
-
-> `paymentMethod` accepts: `credit_card` | `debit_card` | `cash` | `bank_transfer`
-
-**Response `201 Created`**
-```json
-{
-  "id": 7,
-  "cartId": 1,
-  "paymentAmount": 87.50,
-  "paymentMethod": "credit_card",
-  "paymentStatus": "pending",
-  "transactionReference": "TXN-20240601-001",
-  "paymentDate": "2024-06-01T10:05:00Z"
-}
-```
-
-**Response `409 Conflict`**
-```json
-{
-  "error": "A payment already exists for this cart",
-  "cartId": 1,
-  "existingPaymentId": 7
-}
-```
-
----
-
-### PATCH `/customers/{id}/cart/payment/status`
-
-**Request Body**
-```json
-{
-  "paymentStatus": "paid"
-}
-```
-
-> `paymentStatus` accepts: `pending` | `paid` | `failed`
-
-**Response `200 OK`**
-```json
-{
-  "id": 7,
-  "cartId": 1,
-  "paymentStatus": "paid",
-  "message": "Payment status updated successfully"
 }
 ```
 
@@ -1468,6 +1372,108 @@ http /api/v1
 
 </details>
 
+---
+
+# 💳 Payment Module
+
+<details>
+<summary><strong>💳 Cart Payment</strong></summary>
+
+> Payment is taken against the cart before the order is created. On checkout success, this data is copied to `OrderPayment` and the cart (including this record) is deleted.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/cart/payment` | Get cart payment |
+| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/cart/payment` | Create cart payment |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/customers/{id}/cart/payment/status` | Update cart payment status |
+
+---
+
+### GET `/customers/{id}/cart/payment`
+
+**Response `200 OK`**
+```json
+{
+  "id": 7,
+  "cartId": 1,
+  "paymentAmount": 87.50,
+  "paymentMethod": "credit_card",
+  "paymentStatus": "pending",
+  "transactionReference": "TXN-20240601-001",
+  "paymentDate": "2024-06-01T10:05:00Z"
+}
+```
+
+**Response `404 Not Found`**
+```json
+{
+  "error": "No payment found for this cart",
+  "customerId": 1
+}
+```
+
+---
+
+### POST `/customers/{id}/cart/payment`
+
+**Request Body**
+```json
+{
+  "paymentMethod": "credit_card",
+  "paymentAmount": 87.50
+}
+```
+
+> `paymentMethod` accepts: `credit_card` | `debit_card` | `cash` | `bank_transfer`
+
+**Response `201 Created`**
+```json
+{
+  "id": 7,
+  "cartId": 1,
+  "paymentAmount": 87.50,
+  "paymentMethod": "credit_card",
+  "paymentStatus": "pending",
+  "transactionReference": "TXN-20240601-001",
+  "paymentDate": "2024-06-01T10:05:00Z"
+}
+```
+
+**Response `409 Conflict`**
+```json
+{
+  "error": "A payment already exists for this cart",
+  "cartId": 1,
+  "existingPaymentId": 7
+}
+```
+
+---
+
+### PATCH `/customers/{id}/cart/payment/status`
+
+**Request Body**
+```json
+{
+  "paymentStatus": "paid"
+}
+```
+
+> `paymentStatus` accepts: `pending` | `paid` | `failed`
+
+**Response `200 OK`**
+```json
+{
+  "id": 7,
+  "cartId": 1,
+  "paymentStatus": "paid",
+  "message": "Payment status updated successfully"
+}
+```
+
+</details>
+
+
 <details>
 <summary><strong>💳 Order Payment</strong></summary>
 
@@ -1569,6 +1575,7 @@ http /api/v1
 </details>
 
 ---
+
 
 # 🚚 Shipping Module
 
