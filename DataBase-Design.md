@@ -9,6 +9,7 @@
 > * We can split the product's quantity and availability status into a new table called inventory. (optional)
 > * Temporarily store Cart, Cart Items, and Cart-Payment records, then move them into Order.
 
+
 # 🗄️ Database Design — E-Commerce System (Revised)
 
 > Reflects the following structural changes from the previous version:
@@ -113,13 +114,13 @@
 ---
 
 ### Cart
-> 1-1 with `Customer`. A customer can have only one active cart at a time.
-> The cart (along with its items and payment) is **deleted** after a successful order is created.
+> 1-N with `Customer`. A customer can have may carts.
+> After a successful order is created, the cart (along with its items and payment) is saved in a session then ,after a period of time let's say a month, it is **deleted**. 
 
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
 | `Id` | INT | PK, AUTO_INCREMENT | |
-| `CustomerId` | INT | FK → Customer(Id), NOT NULL, UNIQUE | Enforces 1-1 with Customer |
+| `CustomerId` | INT | FK → Customer(Id), NOT NULL | Enforces 1-1 with Customer |
 | `CreationDate` | DATETIME | NOT NULL, DEFAULT NOW() | |
 | `LastUpdateDate` | DATETIME | NOT NULL, DEFAULT NOW() | |
 | `TotalAmount` | DECIMAL(10,2) | NOT NULL, DEFAULT 0.00 | Recalculated on item changes |
@@ -146,7 +147,7 @@
 ---
 
 ### Order
-> Created from cart data on successful payment. Cart is deleted after this record is committed.
+> Created from cart data on successful payment (not necessarly directly). Cart is deleted after this record is committed.
 
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
@@ -254,10 +255,10 @@
 ## 🔗 Relationships Summary
 
 ```
-Customer ──── Cart ──── CartPayment          (1-1 each)
+Customer ──< Cart ──── CartPayment          
 Customer ──< Address
 Cart ──< CartItem >── Product
-Customer ──< Order ──── OrderPayment         (1-1 each)
+Customer ──< Order ──── OrderPayment         
 Order ──< OrderItem >── Product
 Order ──── OrderShippingStatus ──< OrderShippingStatusHistory
 OrderShippingStatus >── ShippingStatus
@@ -291,3 +292,9 @@ Cart           ─────────────────────�
 | OrderPayment | PaymentStatus | `paid` \| `refunded` |
 | Order | OrderStatus | `pending` \| `confirmed` \| `processing` \| `shipped` \| `delivered` \| `cancelled` |
 | Payment (both) | PaymentMethod | `credit_card` \| `debit_card` \| `cash` \| `bank_transfer` |
+
+
+Let me look at the relevant files before answering.Good, I have a clear picture. Let me summarize all the changes before generating anything — confirm my understanding is correct.
+
+---
+
