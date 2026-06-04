@@ -1039,11 +1039,11 @@ http /api/v1
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/cart/items` | List cart items |
-| ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/cart/items/{itemId}` | Get specific cart item |
-| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/cart/items` | Add item to cart |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/customers/{id}/cart/items/{itemId}/quantity` | Update quantity |
-| ![DELETE](https://img.shields.io/badge/DELETE-red) | `/customers/{id}/cart/items/{itemId}` | Remove item |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/carts/{cartId}/items` | List cart items |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/carts/{cartId}/items/{itemId}` | Get specific cart item |
+| ![POST](https://img.shields.io/badge/POST-green) | `/carts/{cartId}/items` | Add item to cart |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/carts/{cartId}/items/{itemId}/quantity` | Update quantity |
+| ![DELETE](https://img.shields.io/badge/DELETE-red) | `/carts/{cartId}/items/{itemId}` | Remove item |
 
 ---
 
