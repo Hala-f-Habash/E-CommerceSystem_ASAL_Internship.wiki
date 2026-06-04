@@ -87,34 +87,34 @@ If `availabilityStatus !== "available"` or `availableQuantity === 0`:
 
 ## 4️⃣ alt: Product Available — Retrieve Active Cart
 
-### `GET /customers/{id}/cart`
+### GET `/carts/{cartId}`
 
-**Response `200 OK` — Cart exists**
+**Response `200 OK`**
 ```json
 {
   "id": 1,
   "customerId": 1,
   "creationDate": "2024-06-01T08:00:00Z",
   "lastUpdateDate": "2024-06-01T09:30:00Z",
-  "totalAmount": 50.00,
+  "totalAmount": 87.50,
   "items": [
     {
-      "id": 2,
-      "productId": 8,
-      "productName": "Cheese",
-      "quantity": 2,
-      "unitPrice": 25.00,
-      "totalPrice": 50.00
+      "id": 1,
+      "productId": 5,
+      "productName": "Milk",
+      "quantity": 3,
+      "unitPrice": 12.50,
+      "totalPrice": 37.50
     }
   ]
 }
 ```
 
-**Response `404 Not Found` — No active cart**
+**Response `404 Not Found`**
 ```json
 {
-  "error": "No active cart found for this customer",
-  "customerId": 1
+  "error": "Cart not found",
+  "cartId": 1
 }
 ```
 
@@ -122,12 +122,20 @@ If `availabilityStatus !== "available"` or `availableQuantity === 0`:
 
 ## 5️⃣ alt: No Active Cart — Create Cart
 
-### `POST /customers/{id}/cart`
+### POST `/carts`
 
 **Response `201 Created`**
+
+**Request Body**
 ```json
 {
-  "id": 3,
+  "customerId": 1
+}
+```
+
+```json
+{
+  "id": 2,
   "customerId": 1,
   "creationDate": "2024-06-01T11:00:00Z",
   "lastUpdateDate": "2024-06-01T11:00:00Z",
@@ -136,11 +144,19 @@ If `availabilityStatus !== "available"` or `availableQuantity === 0`:
 }
 ```
 
+**Response `409 Conflict`**
+```json
+{
+  "error": "An active cart already exists for this customer",
+  "cartId": 1
+}
+```
+
 ---
 
 ## 6️⃣ Add Item To Cart
 
-### `POST /customers/{id}/cart/items`
+### POST `/carts/{cartId}/items`
 
 **Request Body**
 ```json
@@ -150,10 +166,10 @@ If `availabilityStatus !== "available"` or `availableQuantity === 0`:
 }
 ```
 
-**Response `201 Created` — Item added**
+**Response `201 Created`**
 ```json
 {
-  "id": 4,
+  "id": 3,
   "cartId": 1,
   "productId": 5,
   "productName": "Milk",
@@ -163,7 +179,7 @@ If `availabilityStatus !== "available"` or `availableQuantity === 0`:
 }
 ```
 
-**Response `400 Bad Request` — Quantity exceeds available stock**
+**Response `400 Bad Request`**
 ```json
 {
   "error": "Insufficient stock",
@@ -218,12 +234,12 @@ GET /products/{id}                              (Product Service — confirm pro
       ├── [Product Not Available / Out of Stock]
       │     └── ❌ Return product cannot be added response
       └── [Product Available]
-            └── GET /customers/{id}/cart        (retrieve active cart)
+            └── GET /carts/{cartId}        (retrieve active cart)
                   ├── [No Active Cart — 404]
-                  │     └── POST /customers/{id}/cart          (create cart)
-                  │           └── POST /customers/{id}/cart/items  (add item)
+                  │     └── POST /carts/{cartId}          (create cart)
+                  │           └── POST /carts/{cartId}/items  (add item)
                   └── [Cart Exists — 200]
-                        └── POST /customers/{id}/cart/items        (add item)
+                        └── POST /carts/{cartId}/items        (add item)
                               └── ✅ Return product added successfully response
 ```
 
@@ -252,15 +268,15 @@ sequenceDiagram
     alt Product Not Available or Out of Stock
         O-->>C: ❌ Product Cannot Be Added
     else Product Available
-        O->>Cart: GET /customers/{id}/cart
+        O->>Cart: GET /carts/{cartId}
         Cart-->>O: Cart Result
 
         alt No Active Cart Exists
-            O->>Cart: POST /customers/{id}/cart
+            O->>Cart: POST /carts
             Cart-->>O: Cart Created
         end
 
-        O->>Cart: POST /customers/{id}/cart/items
+        O->>Cart: POST /carts/{cartId}/items
         Cart-->>O: Item Added
 
         O-->>C: ✅ Product Added Successfully
