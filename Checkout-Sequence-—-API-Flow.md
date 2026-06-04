@@ -13,7 +13,7 @@
 ## ⚠️ New / Changed Endpoints in This Flow
 
 | Method | Endpoint | Notes |
-|--------|----------|--------|-------|
+|--------|----------|-------|
 | ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/checkout` | Orchestration entry point |
 | ![POST](https://img.shields.io/badge/POST-green) | `/products/batch/validate-availability` | Product Service — validates status only (replaces half of old `checkout-validation`) |
 | ![POST](https://img.shields.io/badge/POST-green) | `/inventory/batch/validate-stock` | Inventory Service — validates quantity only (replaces other half) |
