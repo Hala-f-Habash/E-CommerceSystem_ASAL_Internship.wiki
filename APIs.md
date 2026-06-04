@@ -904,20 +904,88 @@ http /api/v1
 
 **Entities:** `Cart` · `CartItem`  
 
-> **Structural change:** One cart per customer (1-1 enforced). Cart, items, and cart payment are **hard deleted** after a successful order is created. `CartPayment` is a new sub-resource.
+> One customer can have **many carts** (1-many). Cart operations use `cartId` directly — customer context is only needed for creating a cart and listing all carts. Cart, items, and cart payment are **hard deleted** after a successful order is created. `CartPayment` is a cart sub-resource.
 
 <details open>
 <summary><strong>🧺 Cart</strong></summary>
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/cart` | Get active cart |
-| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/cart` | Create cart |
-| ![DELETE](https://img.shields.io/badge/DELETE-red) | `/customers/{id}/cart` | Hard delete cart (cascades to items and payment) |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/carts` | List all carts for a customer |
+| ![POST](https://img.shields.io/badge/POST-green) | `/carts` | Create a new cart for a customer |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/carts/{cartId}` | Get cart by ID |
+| ![DELETE](https://img.shields.io/badge/DELETE-red) | `/carts/{cartId}` | Hard delete cart (cascades to items and payment) |
 
 ---
 
 ### GET `/customers/{id}/cart`
+
+**Response `200 OK`**
+```json
+{
+  "customerId": 1,
+  "data": [
+    {
+      "id": 1,
+      "customerId": 1,
+      "creationDate": "2024-06-01T08:00:00Z",
+      "lastUpdateDate": "2024-06-01T09:30:00Z",
+      "totalAmount": 87.50
+    },
+    {
+      "id": 2,
+      "customerId": 1,
+      "creationDate": "2024-05-15T10:00:00Z",
+      "lastUpdateDate": "2024-05-15T10:00:00Z",
+      "totalAmount": 0.00
+    }
+  ]
+}
+```
+
+**Response `404 Not Found`**
+```json
+{
+  "error": "No active cart found for this customer",
+  "customerId": 1
+}
+```
+
+---
+
+### POST `/carts`
+
+**Response `201 Created`**
+
+**Request Body**
+```json
+{
+  "customerId": 1
+}
+```
+
+```json
+{
+  "id": 2,
+  "customerId": 1,
+  "creationDate": "2024-06-01T11:00:00Z",
+  "lastUpdateDate": "2024-06-01T11:00:00Z",
+  "totalAmount": 0.00,
+  "items": []
+}
+```
+
+**Response `409 Conflict`**
+```json
+{
+  "error": "An active cart already exists for this customer",
+  "cartId": 1
+}
+```
+
+---
+
+### GET `/carts/{cartId}`
 
 **Response `200 OK`**
 ```json
@@ -943,38 +1011,15 @@ http /api/v1
 **Response `404 Not Found`**
 ```json
 {
-  "error": "No active cart found for this customer",
-  "customerId": 1
-}
-```
-
----
-
-### POST `/customers/{id}/cart`
-
-**Response `201 Created`**
-```json
-{
-  "id": 2,
-  "customerId": 1,
-  "creationDate": "2024-06-01T11:00:00Z",
-  "lastUpdateDate": "2024-06-01T11:00:00Z",
-  "totalAmount": 0.00,
-  "items": []
-}
-```
-
-**Response `409 Conflict`**
-```json
-{
-  "error": "A cart already exists for this customer",
+  "error": "Cart not found",
   "cartId": 1
 }
 ```
 
 ---
 
-### DELETE `/customers/{id}/cart`
+
+### DELETE `/carts/{cartId}`
 
 > Hard deletes the cart along with all its items and its payment record. Called by the Orchestrator after successful order creation.
 
@@ -1002,7 +1047,7 @@ http /api/v1
 
 ---
 
-### GET `/customers/{id}/cart/items`
+### GET `/carts/{cartId}/items`
 
 **Response `200 OK`**
 ```json
@@ -1033,7 +1078,7 @@ http /api/v1
 
 ---
 
-### GET `/customers/{id}/cart/items/{itemId}`
+### GET `/carts/{cartId}/items/{itemId}`
 
 **Response `200 OK`**
 ```json
@@ -1050,7 +1095,7 @@ http /api/v1
 
 ---
 
-### POST `/customers/{id}/cart/items`
+### POST `/carts/{cartId}/items`
 
 **Request Body**
 ```json
@@ -1084,7 +1129,7 @@ http /api/v1
 
 ---
 
-### PATCH `/customers/{id}/cart/items/{itemId}/quantity`
+### PATCH `/carts/{cartId}/items/{itemId}/quantity`
 
 **Request Body**
 ```json
@@ -1107,7 +1152,7 @@ http /api/v1
 
 ---
 
-### DELETE `/customers/{id}/cart/items/{itemId}`
+### DELETE `/carts/{cartId}/items/{itemId}`
 
 **Response `200 OK`**
 ```json
@@ -1381,17 +1426,17 @@ http /api/v1
 <details>
 <summary><strong>💳 Cart Payment</strong></summary>
 
-> Payment is taken against the cart before the order is created. On checkout success, this data is copied to `OrderPayment` and the cart (including this record) is deleted.
+> Payment is taken against the cart before the order is created. On checkout success, this data is copied to `OrderPayment` and the cart (including this record) is deleted. However, this does not happen directly.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| ![GET](https://img.shields.io/badge/GET-blue) | `/customers/{id}/cart/payment` | Get cart payment |
-| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/cart/payment` | Create cart payment |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/customers/{id}/cart/payment/status` | Update cart payment status |
+| ![GET](https://img.shields.io/badge/GET-blue) | `/carts/{cartId}/payment` | Get cart payment |
+| ![POST](https://img.shields.io/badge/POST-green) | `/carts/{cartId}/payment` | Create cart payment |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/carts/{cartId}/payment/status` | Update cart payment status |
 
 ---
 
-### GET `/customers/{id}/cart/payment`
+### GET `/carts/{cartId}/payment`
 
 **Response `200 OK`**
 ```json
@@ -1416,7 +1461,7 @@ http /api/v1
 
 ---
 
-### POST `/customers/{id}/cart/payment`
+### POST `/carts/{cartId}/payment`
 
 **Request Body**
 ```json
@@ -1452,7 +1497,7 @@ http /api/v1
 
 ---
 
-### PATCH `/customers/{id}/cart/payment/status`
+### PATCH `/carts/{cartId}/payment/status`
 
 **Request Body**
 ```json
@@ -2406,7 +2451,7 @@ http /api/v1
 | `availableQuantity` and `availabilityStatus` moved to Inventory | Clear bounded context separation — Product Service owns catalog data, Inventory Service owns stock state |
 | `CartPayment` as cart sub-resource | Payment occurs before the order exists; scoping it under the cart avoids a nullable `orderId` on `OrderPayment` |
 | `OrderPayment` only holds `paid` / `refunded` | Pre-order states (`pending`, `failed`) are transient and live only on `CartPayment` |
-| `DELETE /customers/{id}/cart` is a hard delete | Cart is a transient entity; after checkout succeeds it has no further purpose |
+| `DELETE /carts/{cartId}` is a hard delete | Cart is a transient entity; after checkout succeeds it has no further purpose |
 | Two-step checkout validation | `validate-availability` is Product Service's concern; `validate-stock` is Inventory Service's concern — mixing them violated service boundaries |
 | `POST` for batch queries | `GET` with a body is non-standard; `POST /batch/query` is the accepted REST pattern |
 | `207 Multi-Status` for batch save | Allows partial success — each item reports its own status independently |
