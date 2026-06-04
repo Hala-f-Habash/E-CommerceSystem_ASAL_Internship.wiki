@@ -120,10 +120,12 @@
 | Column | Type | Constraints | Notes |
 |--------|------|-------------|-------|
 | `Id` | INT | PK, AUTO_INCREMENT | |
-| `CustomerId` | INT | FK → Customer(Id), NOT NULL | Enforces 1-1 with Customer |
+| `CustomerId` | INT | FK → Customer(Id), NOT NULL | 1-N with Customer |
 | `CreationDate` | DATETIME | NOT NULL, DEFAULT NOW() | |
 | `LastUpdateDate` | DATETIME | NOT NULL, DEFAULT NOW() | |
 | `TotalAmount` | DECIMAL(10,2) | NOT NULL, DEFAULT 0.00 | Recalculated on item changes |
+| `Status` | NVARCHAR(20) | NOT NULL, DEFAULT `'active'` | `active` \| `inactive` |
+
 
 ---
 
