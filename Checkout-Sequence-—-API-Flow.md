@@ -12,16 +12,16 @@
 
 ## ⚠️ New / Changed Endpoints in This Flow
 
-| Method | Endpoint | Status | Notes |
+| Method | Endpoint | Notes |
 |--------|----------|--------|-------|
-| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/checkout` | 🆕 New | Orchestration entry point |
-| ![POST](https://img.shields.io/badge/POST-green) | `/products/batch/validate-availability` | 🆕 New | Product Service — validates status only (replaces half of old `checkout-validation`) |
-| ![POST](https://img.shields.io/badge/POST-green) | `/inventory/batch/validate-stock` | 🆕 New | Inventory Service — validates quantity only (replaces other half) |
-| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/cart/payment` | 🆕 New | Create a CartPayment against the active cart |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/customers/{id}/cart/payment/status` | 🆕 New | Update CartPayment status (paid / failed) |
-| ![POST](https://img.shields.io/badge/POST-green) | `/orders/{id}/payment` | 🆕 New | Create OrderPayment from CartPayment data |
-| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/orders/{id}/status` | 🆕 New | Update order status |
-| ![DELETE](https://img.shields.io/badge/DELETE-red) | `/customers/{id}/cart` | ✅ Existing | Now used for **hard delete** (not just clear) after order created |
+| ![POST](https://img.shields.io/badge/POST-green) | `/customers/{id}/checkout` | Orchestration entry point |
+| ![POST](https://img.shields.io/badge/POST-green) | `/products/batch/validate-availability` | Product Service — validates status only (replaces half of old `checkout-validation`) |
+| ![POST](https://img.shields.io/badge/POST-green) | `/inventory/batch/validate-stock` | Inventory Service — validates quantity only (replaces other half) |
+| ![POST](https://img.shields.io/badge/POST-green) | `/carts/{cartId}/payment` | Create a CartPayment against the active cart |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/carts/{cartId}/payment/status` | Update CartPayment status (paid / failed) |
+| ![POST](https://img.shields.io/badge/POST-green) | `/orders/{id}/payment` | Create OrderPayment from CartPayment data |
+| ![PATCH](https://img.shields.io/badge/PATCH-purple) | `/orders/{id}/status` | Update order status |
+| ![DELETE](https://img.shields.io/badge/DELETE-red) | `/carts/{cartId}` | Now used for **hard delete** (not just clear) after order created |
 
 > `POST /payments` and `PATCH /payments/{id}/order` from the previous flow are **removed** — replaced by the CartPayment → OrderPayment pattern.
 
@@ -30,7 +30,7 @@
 ## Internal API Sequence
 
 ```
-1. GET    /customers/{id}/cart                           → Retrieve active cart + items
+1. GET    /carts/{cartId}                           → Retrieve active cart + items
 
 2. POST   /products/batch/validate-availability          → Product Service: validate status per item
                                                            (product exists + availabilityStatus = available)
@@ -40,14 +40,14 @@
 
    [Validation Failed — stop here]
 
-4. POST   /customers/{id}/cart/payment                   → Create CartPayment (status: pending)
+4. POST   /carts/{cartId}/payment                   → Create CartPayment (status: pending)
 
    [Payment Failed]
-5a. PATCH /customers/{id}/cart/payment/status            → Mark CartPayment status: failed
+5a. PATCH /carts/{cartId}/payment/status            → Mark CartPayment status: failed
     → Return payment failed response, stop
 
    [Payment Successful]
-5b. PATCH /customers/{id}/cart/payment/status            → Mark CartPayment status: paid
+5b. PATCH /carts/{cartId}/payment/status            → Mark CartPayment status: paid
 
 6. POST   /orders                                        → Create Order (copies cart + cart items data)
 
@@ -59,7 +59,7 @@
 
 10. PATCH /orders/{id}/status                            → Confirm order (status: confirmed)
 
-11. DELETE /customers/{id}/cart                          → Hard delete cart + cart items + cart payment
+11. DELETE /carts/{cartId}                          → Hard delete cart + cart items + cart payment
 ```
 
 ---
@@ -104,7 +104,7 @@
 
 ### 2. Retrieve Cart
 
-#### `GET /customers/{id}/cart`
+#### `GET /carts/{cartId}`
 
 **Response `200 OK`**
 ```json
@@ -275,7 +275,7 @@
 
 ### 5. Create Cart Payment
 
-#### `POST /customers/{id}/cart/payment`
+#### `POST /carts/{cartId}/payment`
 
 **Request Body**
 ```json
@@ -311,7 +311,7 @@
 
 ### 6a. Payment Failed
 
-#### `PATCH /customers/{id}/cart/payment/status`
+#### `PATCH /carts/{cartId}/payment/status`
 
 **Request Body**
 ```json
@@ -348,7 +348,7 @@
 
 ### 6b. Payment Successful
 
-#### `PATCH /customers/{id}/cart/payment/status`
+#### `PATCH /carts/{cartId}/payment/status`
 
 **Request Body**
 ```json
@@ -524,7 +524,7 @@
 
 ### 12. Delete Cart (Hard Delete)
 
-#### `DELETE /customers/{id}/cart`
+#### `DELETE /carts/{cartId}`
 
 > Deletes the cart record, all its items, and the cart payment. Called after order and order payment are committed.
 
@@ -566,23 +566,23 @@
 
 ```
 POST /customers/{id}/checkout
-  └── GET  /customers/{id}/cart
+  └── GET  /carts/{cartId}
   └── POST /products/batch/validate-availability         (Product Service)
         └── [Any product invalid] → ❌ stop
   └── POST /inventory/batch/validate-stock               (Inventory Service)
         └── [Any stock insufficient] → ❌ stop
-  └── POST /customers/{id}/cart/payment                  (status: pending)
+  └── POST /carts/{cartId}/payment                  (status: pending)
         ├── [Payment Failed]
-        │     └── PATCH /customers/{id}/cart/payment/status  { paymentStatus: "failed" }
+        │     └── PATCH /carts/{cartId}/payment/status  { paymentStatus: "failed" }
         │           └── ❌ Return payment failed response
         └── [Payment Successful]
-              └── PATCH /customers/{id}/cart/payment/status  { paymentStatus: "paid" }
+              └── PATCH /carts/{cartId}/payment/status  { paymentStatus: "paid" }
               └── POST  /orders
               └── POST  /orders/{id}/payment                  (copy from CartPayment)
               └── POST  /inventory/transactions               (per item, type: purchase)
               └── POST  /orders/{id}/shipping
               └── PATCH /orders/{id}/status                  { orderStatus: "confirmed" }
-              └── DELETE /customers/{id}/cart                (hard delete)
+              └── DELETE /carts/{cartId}                (hard delete)
               └── ✅ Return checkout success response
 ```
 
@@ -602,7 +602,7 @@ sequenceDiagram
     participant Ship as Shipping Service
 
     C->>O: POST /customers/{id}/checkout
-    O->>Cart: GET /customers/{id}/cart
+    O->>Cart: GET /carts/{cartId}
     Cart-->>O: Cart + Items
 
     O->>Prod: POST /products/batch/validate-availability
@@ -616,15 +616,15 @@ sequenceDiagram
     alt Validation Failed
         O-->>C: 200 Validation Failed (product or stock)
     else Validation Passed
-        O->>Pay: POST /customers/{id}/cart/payment
+        O->>Pay: POST /carts/{cartId}/payment
         Pay-->>O: CartPayment Created (pending)
 
         alt Payment Failed
-            O->>Pay: PATCH /customers/{id}/cart/payment/status (failed)
+            O->>Pay: PATCH /carts/{cartId}/payment/status (failed)
             Pay-->>O: CartPayment Marked Failed
             O-->>C: 200 Payment Failed
         else Payment Successful
-            O->>Pay: PATCH /customers/{id}/cart/payment/status (paid)
+            O->>Pay: PATCH /carts/{cartId}/payment/status (paid)
             Pay-->>O: CartPayment Marked Paid
 
             O->>Ord: POST /orders
@@ -642,7 +642,7 @@ sequenceDiagram
             O->>Ord: PATCH /orders/{id}/status (confirmed)
             Ord-->>O: Order Confirmed
 
-            O->>Cart: DELETE /customers/{id}/cart
+            O->>Cart: DELETE /carts/{cartId}
             Cart-->>O: Cart Deleted
 
             O-->>C: 200 Checkout Successful
